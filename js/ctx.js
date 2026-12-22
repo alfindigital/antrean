@@ -44,7 +44,8 @@ export function sambungSaluran() {
     if (e.data === 'ada?' && !app.store.rusakTotal) saluran.postMessage('ada');
     if (typeof e.data === 'string' && e.data.startsWith('suara:')) {
       layar.ada = performance.now();
-      layar.nyala = e.data === 'suara:nyala' ? layar.ada : -Infinity;
+      // Satu saja dari beberapa jendela Layar yang bersuara sudah cukup.
+      if (e.data === 'suara:nyala') layar.nyala = layar.ada;
     }
   };
   window.addEventListener('pagehide', () => saluran.postMessage('tutup'));

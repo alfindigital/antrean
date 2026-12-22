@@ -14,6 +14,20 @@ const bungkus = (data) => JSON.stringify({ app: APP, versi: VERSI_DATA, data });
 export const PERINGATAN = 10;
 export const terlama = (riwayat) => riwayat.reduce((a, b) => (a && (a.hari < b.hari || (a.hari === b.hari && a.ke < b.ke)) ? a : b), null);
 
+// Buang n sesi terlama, tepat n walau ada tanggal yang punya beberapa sesi.
+export function buangTerlama(riwayat, n) {
+  const sisa = [...riwayat];
+  for (let i = 0; i < n && sisa.length; i++) sisa.splice(sisa.indexOf(terlama(sisa)), 1);
+  return sisa;
+}
+
+// Isian Atur yang belum disimpan digabung dengan pengaturan terkini: hanya bagian yang diketik yang dipakai,
+// jadi perubahan dari jendela lain tidak ditimpa nilai lama.
+export function gabungDraf(dasar, isi, kini) {
+  const sama = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  return Object.fromEntries(Object.keys(isi).map((k) => [k, sama(dasar[k], isi[k]) ? kini[k] : isi[k]]));
+}
+
 // Pindahkan sesi berjalan ke riwayat dan mulai hari baru. Tidak pernah menolak: antrean di pagi hari tidak boleh
 // tertahan. Kalau riwayat penuh, yang terlama dilepas.
 export function hariBaru(d, hari) {

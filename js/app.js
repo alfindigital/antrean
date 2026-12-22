@@ -139,7 +139,12 @@ function mulai() {
   document.addEventListener('keydown', tombol);
   document.addEventListener('click', saringKetukan, true);
   // Tombol asal dialog bisa sudah hilang sesudah digambar ulang. Fokus jangan jatuh ke luar halaman.
-  document.getElementById('dlg').addEventListener('close', () => { if (document.activeElement === document.body) main.focus({ preventScroll: true }); });
+  // Saat dialog ditutup, fokus bisa masih tercatat di tombol dialog yang sudah tidak tampak.
+  const dlg = document.getElementById('dlg');
+  dlg.addEventListener('close', () => {
+    const kini = document.activeElement;
+    if (!dlg.open && (kini === document.body || dlg.contains(kini))) main.focus({ preventScroll: true });
+  });
   cekHari();
   render();
   setInterval(cekHari, 1000);

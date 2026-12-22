@@ -1,7 +1,7 @@
 // Penyimpanan: dua jendela, gagal simpan, data rusak, cadangan, batas.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buatStore, bacaCadangan, hariBaru, terlama, Basi, PESAN_GAGAL } from '../js/store.js';
+import { buatStore, bacaCadangan, hariBaru, terlama, buangTerlama, gabungDraf, Basi, PESAN_GAGAL } from '../js/store.js';
 import { MAKS_HARI, dataKosong, urai } from '../js/skema.js';
 import * as A from '../js/antrean.js';
 import { kotakMemori, menit, HARI } from './helpers.js';
@@ -155,4 +155,14 @@ test('batas 60 hari x 400 nomor: hari ke-61 melepas yang terlama dan antrean tid
   const tiap = (performance.now() - mulai) / 10;
   console.log(`  ukuran ${panjang} huruf, satu simpanan ${tiap.toFixed(0)} ms`);
   assert.ok(tiap < 250, `satu simpanan ${tiap} ms`);
+});
+test('buang terlama tepat jumlahnya walau satu tanggal punya beberapa sesi', () => {
+  const r = [['2026-12-03', 1], ['2026-12-01', 2], ['2026-12-01', 1], ['2026-12-01', 3]].map(([hari, ke]) => ({ hari, ke }));
+  assert.deepEqual(buangTerlama(r, 2).map((x) => `${x.hari}#${x.ke}`), ['2026-12-03#1', '2026-12-01#3']);
+  assert.equal(r.length, 4);
+  assert.deepEqual(buangTerlama(r, 9), []);
+});
+test('draf Atur tidak menimpa perubahan dari jendela lain', () => {
+  const dasar = { tempat: '', loket: 'Loket 1', n: '2' };
+  assert.deepEqual(gabungDraf(dasar, { ...dasar, tempat: 'Klinik' }, { tempat: '', loket: 'Kasir', n: '3' }), { tempat: 'Klinik', loket: 'Kasir', n: '3' });
 });

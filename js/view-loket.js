@@ -177,7 +177,7 @@ function tanyaHari() {
     actions(
       button('Lanjutkan sesi', () => aksi(() => ubah((d) => { d.sesi.lanjut = hari; })), 'btn--primary', { id: 'lanjut' }),
       button('Mulai hari baru', () => aksi(() => { app.baru = ''; ubah((d) => hariBaru(d, hari)); }), '', { id: 'hari-baru' })),
-    hint('Mulai hari baru: sesi lama masuk riwayat. Nomor mulai dari 001, kecuali tanggal ini sudah punya nomor.'));
+    hint('Mulai hari baru: sesi lama masuk riwayat, yang masih menunggu tidak ikut. Nomor mulai dari 001, kecuali tanggal ini sudah punya nomor.'));
 }
 
 // Sesi lama yang dilanjutkan: pilihannya bisa diganti, supaya tidak terkunci seharian.
