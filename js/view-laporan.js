@@ -5,10 +5,11 @@ import { potongan, hitungPetugas, MAKS_SLOT } from './laporan.js';
 import { lamaLayanan, lamaTunggu, median, MIN_DATA } from './kira.js';
 import { bacaBulat, bacaLama, tulisLama10, csv } from './teks.js';
 import { jamDari, tulisHari, tulisLama } from './waktu.js';
-import { MAKS_BARIS_MANUAL } from './skema.js';
+import { MAKS_BARIS_MANUAL, kunciSesi } from './skema.js';
 
 const pilihan = { sumber: 'loket', hari: '', petugas: '1', target: '80', lama: '' };
 const rentang = (a, b) => `${jamDari(a, zona())}-${jamDari(b, zona())}`;
+const namaSesi = (s) => tulisHari(s.hari) + (s.ke > 1 ? `, sesi ${s.ke}` : '');
 const kosong = (v) => (v === null || v === undefined ? 'tidak diisi' : String(v));
 
 function grafik(judul, baris) {
@@ -48,7 +49,7 @@ function formHitung(lamaData, n) {
 }
 
 const RUMUS = 'Petugas yang dibutuhkan = (orang datang + antre di awal) dikali lama layanan rata-rata, dibagi (15 menit dikali target kesibukan), dibulatkan ke atas.';
-const rumus = () => [hint(RUMUS), hint('"Sisa" = orang yang tidak sempat dilayani dalam 15 menit itu dengan petugas yang ada. Ini hitungan kasar, bukan ramalan.')];
+const rumus = () => [hint(RUMUS), hint('"Sisa" = orang yang belum terlayani di akhir 15 menit itu kalau petugas yang ada bekerja sesibuk target. Ini hitungan kasar, bukan ramalan.')];
 
 function masalah(p) {
   if (!p.petugas) return 'Jumlah petugas harus angka 1 sampai 99.';
@@ -73,7 +74,7 @@ function dariLoket() {
   const d = app.store.data;
   const semua = [d.sesi, ...d.riwayat].filter((s) => s.tiket.length);
   if (!semua.length) return [hint('Belum ada catatan loket. Ambil nomor di halaman Loket, atau pakai Hitungan manual.')];
-  const s = semua.find((x) => x.hari === pilihan.hari) || semua[0];
+  const s = semua.find((x) => kunciSesi(x) === pilihan.hari) || semua[0];
   const berjalan = s === d.sesi && (s.hari === hariIni() || s.lanjut === hariIni());
   const { baris, terpotong } = potongan(s.tiket, berjalan ? Date.now() : null);
   const layanan = lamaLayanan(s.tiket);
@@ -91,13 +92,13 @@ function dariLoket() {
   ].map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b))));
   const rows = baris.map((b, i) => [label(i), String(b.datang), String(b.layani), String(b.antre)]);
   const kepala = ['Jam', 'Datang', 'Selesai', 'Antre di akhir'];
-  const judul = `${d.setel.tempat || 'Antrean'}, ${tulisHari(s.hari)}`;
+  const judul = `${d.setel.tempat || 'Antrean'}, ${namaSesi(s)}`;
   const grafikAntre = () => grafik('Panjang antrean di akhir tiap 15 menit', baris.map((b) => ({ label: jamDari(b.sampai, zona()), nilai: b.antre })));
   return [
     semua.length > 1 ? field('Hari', (() => {
-      const el = select(s.hari, semua.map((x) => [x.hari, tulisHari(x.hari)]), { onchange: () => { pilihan.hari = el.value; hooks.render(); } });
+      const el = select(kunciSesi(s), semua.map((x) => [kunciSesi(x), namaSesi(x)]), { onchange: () => { pilihan.hari = el.value; hooks.render(); } });
       return el;
-    })()) : h('p', {}, tulisHari(s.hari)),
+    })()) : h('p', {}, namaSesi(s)),
     ringkas,
     terpotong ? h('p', { class: 'note' }, `Rentangnya lebih dari ${MAKS_SLOT} potongan. Hanya ${MAKS_SLOT} pertama yang ditampilkan.`) : null,
     section('Per 15 menit', grafikAntre(), table('Catatan loket per 15 menit', kepala, rows),

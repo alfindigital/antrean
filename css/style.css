@@ -50,7 +50,8 @@ ul, ol { padding-left: 20px; }
 
 .kepala { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0 8px; }
 .kepala p { margin: 0; color: var(--muted); font-size: .9rem; }
-.kepala .hint { flex: none; }
+.kepala .hint { flex: 0 1 auto; text-align: right; }
+.suara-mati { padding: 4px 8px; border-radius: 6px; background: var(--prio); color: var(--on-prio) !important; font-weight: 700; }
 .suara { flex: none; }
 .suara--nyala { border-style: double; border-width: 4px; }
 .suara--gagal { border-color: var(--bad); color: var(--bad); }
@@ -168,6 +169,7 @@ dialog::backdrop { background: #000a; }
 .layar__nomor--kosong { font-size: min(20vw, 26vh); }
 .layar__tujuan { font: 700 clamp(1.2rem, min(7vh, 8vw), 5rem)/1.2 var(--angka); }
 .layar__ket { font-size: clamp(1rem, 4vh, 2.6rem); }
+.putus .layar__nomor { font-size: min(26vw, 27vh); }
 .putus .layar__utama { background: var(--surface); color: var(--muted); outline-color: var(--line); }
 .layar__bawah { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1vh 3vw; }
 .layar__lalu { display: flex; flex-wrap: wrap; gap: 0 2.5vw; list-style: none; margin: 0; padding: 0; font: 700 clamp(1.6rem, 8vh, 5.5rem)/1.15 var(--angka); font-variant-numeric: tabular-nums; }

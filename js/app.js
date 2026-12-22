@@ -1,9 +1,9 @@
 // Kerangka aplikasi petugas: rute, spanduk, pintasan, mulai.
 import { h, fill, button, link, bersihkanCetak } from './ui.js';
-import { app, hooks, buka, tema, aksi, tutupContoh, langkah, hariIni, sambungSaluran } from './ctx.js';
+import { app, hooks, buka, tema, aksi, tutupContoh, langkah, hariIni, sambungSaluran, ketukTitik } from './ctx.js';
 import { MODE, TEMA } from './skema.js';
 import { gantiHari } from './antrean.js';
-import { viewLoket, barPanggil, panggil, panggilUlang, tidakHadir, selesai, urungkan, ambilKe } from './view-loket.js';
+import { viewLoket, barPanggil, segarkanSuara, panggil, panggilUlang, tidakHadir, selesai, urungkan, ambilKe } from './view-loket.js';
 import { viewMakan } from './view-makan.js';
 import { viewLaporan } from './view-laporan.js';
 import { viewAtur } from './view-atur.js';
@@ -83,6 +83,7 @@ function dariJendelaLain(e) {
 // Hari berganti saat aplikasi terbuka: ganti sendiri kalau semua sudah selesai, atau tanya.
 let hariTampil = '';
 function cekHari() {
+  segarkanSuara();
   const hari = hariIni();
   if (app.store.rusakTotal || sedangNgetik()) return;
   const perlu = gantiHari(app.store.data.sesi, hari);
@@ -103,6 +104,16 @@ function tombol(e) {
   if (!fn) return;
   e.preventDefault();
   fn();
+}
+
+// Ketukan dobel di Loket, Jam makan, atau dialog tidak boleh mengenai tombol lain yang bergeser ke bawah jari.
+function saringKetukan(e) {
+  const tombolnya = e.target.closest?.('button');
+  if (!tombolnya || e.detail === 0) return; // detail 0 = keyboard atau pembaca layar
+  if (!['', 'makan'].includes(nama()) && !document.getElementById('dlg').open) return;
+  if (ketukTitik(e.clientX, e.clientY, tombolnya.id || tombolnya.getAttribute('aria-label') || tombolnya.textContent)) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
 }
 
 function mulai() {
@@ -126,6 +137,9 @@ function mulai() {
   window.addEventListener('afterprint', bersihkanCetak);
   window.addEventListener('storage', dariJendelaLain);
   document.addEventListener('keydown', tombol);
+  document.addEventListener('click', saringKetukan, true);
+  // Tombol asal dialog bisa sudah hilang sesudah digambar ulang. Fokus jangan jatuh ke luar halaman.
+  document.getElementById('dlg').addEventListener('close', () => { if (document.activeElement === document.body) main.focus({ preventScroll: true }); });
   cekHari();
   render();
   setInterval(cekHari, 1000);

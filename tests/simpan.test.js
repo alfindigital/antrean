@@ -1,7 +1,7 @@
 // Penyimpanan: dua jendela, gagal simpan, data rusak, cadangan, batas.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buatStore, bacaCadangan, hariBaru, Basi, PESAN_GAGAL } from '../js/store.js';
+import { buatStore, bacaCadangan, hariBaru, terlama, Basi, PESAN_GAGAL } from '../js/store.js';
 import { MAKS_HARI, dataKosong, urai } from '../js/skema.js';
 import * as A from '../js/antrean.js';
 import { kotakMemori, menit, HARI } from './helpers.js';
@@ -97,15 +97,33 @@ test('hari baru: nomor dari 001, hari lama disimpan, catatan lama tidak ikut pen
   assert.equal(s.data.riwayat[0].nama.A, 'Umum');
   assert.equal(A.nomor(tambahNomor(s)), 'A001');
 });
-test('tanggal kembar di riwayat tidak menahan hari baru dan tidak dibuang', () => {
+test('tanggal kembar di riwayat disimpan sebagai sesi berikutnya, tidak dibuang', () => {
   const s = toko();
   s.langkah(HARI, (d) => A.ambil(d.sesi, d.setel, 'A', false, 1));
   s.ubah((d) => { d.riwayat = [structuredClone(d.sesi)]; });
   s.ubah((d) => hariBaru(d, '2026-12-23'));
   assert.equal(s.data.sesi.tiket.length, 0);
-  assert.equal(s.data.rusak[0].isi.tiket.length, 1);
+  assert.deepEqual(s.data.riwayat.map((x) => [x.hari, x.ke, x.tiket.length]), [[HARI, 2, 1], [HARI, 1, 1]]);
+  assert.equal(s.data.rusak.length, 0);
+  assert.deepEqual(urai(JSON.stringify({ app: 'antrean', versi: 1, data: s.data })), s.data);
 });
-test('batas 60 hari x 400 nomor: hari ke-61 minta dibuang dulu, tetap lancar', () => {
+test('jam perangkat sempat maju: petugas tidak terkunci dan nomor tidak terulang', () => {
+  const s = toko();
+  const ambil = (hari) => A.nomor(s.langkah(hari, (d) => A.ambil(d.sesi, d.setel, 'A', false, 1)));
+  const habiskan = () => s.ubah((d) => { while (A.menunggu(d.sesi).length) A.panggil(d.sesi, d.setel, '', 2); A.selesai(d.sesi, 3); });
+  assert.deepEqual([ambil(HARI), ambil(HARI)], ['A001', 'A002']);
+  habiskan();
+  assert.equal(ambil('2027-03-01'), 'A001'); // jam salah maju
+  assert.equal(A.gantiHari(s.data.sesi, HARI), 'maju'); // jam dibetulkan
+  s.ubah((d) => hariBaru(d, HARI));
+  assert.equal(ambil(HARI), 'A003');
+  assert.equal(s.data.sesi.ke, 2);
+  habiskan();
+  assert.equal(ambil('2026-12-23'), 'A001');
+  assert.deepEqual(s.data.riwayat.map((x) => `${x.hari}#${x.ke}`), [`${HARI}#2`, '2027-03-01#1', `${HARI}#1`]);
+  assert.equal(s.data.rusak.length, 0);
+});
+test('batas 60 hari x 400 nomor: hari ke-61 melepas yang terlama dan antrean tidak tertahan', () => {
   const d = dataKosong();
   const hari = (i) => hariDari(Date.UTC(2026, 0, 1 + i), 0);
   for (let i = 0; i <= MAKS_HARI; i++) {
@@ -115,18 +133,17 @@ test('batas 60 hari x 400 nomor: hari ke-61 minta dibuang dulu, tetap lancar', (
     if (i < MAKS_HARI) hariBaru(d, hari(i + 1));
   }
   assert.equal(d.riwayat.length, MAKS_HARI);
-  assert.throws(() => hariBaru(d, hari(MAKS_HARI + 1)), /60 hari/);
-  assert.equal(d.sesi.tiket.length, 400); // tidak ada yang dibuang diam-diam
+  assert.equal(terlama(d.riwayat).hari, hari(0));
   {
-    // riwayat penuh: langkah antrean hari berikutnya ditolak, tetapi membuang hari lama tetap bisa
+    // riwayat penuh: langkah antrean hari berikutnya tetap jalan
     const penuh = kotakMemori({ x: JSON.stringify({ app: 'antrean', versi: 1, data: d }) });
     const t = toko(penuh);
     t.ubah((x) => { x.sesi.tiket.forEach((n) => { n.j = [[1, 'a'], [2, 'x']]; }); x.sesi.urung = []; });
     const esok = hari(MAKS_HARI + 1);
-    assert.throws(() => t.langkah(esok, (x) => A.ambil(x.sesi, x.setel, 'A', false, 1)), /60 hari/);
-    t.ubah((x) => { x.riwayat = x.riwayat.slice(0, 30); });
     assert.equal(A.nomor(t.langkah(esok, (x) => A.ambil(x.sesi, x.setel, 'A', false, 1))), 'A001');
-    assert.equal(t.data.riwayat.length, 31);
+    assert.equal(t.data.riwayat.length, MAKS_HARI);
+    assert.equal(terlama(t.data.riwayat).hari, hari(1));
+    assert.equal(t.data.riwayat[0].hari, hari(MAKS_HARI));
   }
   const k = kotakMemori({ x: JSON.stringify({ app: 'antrean', versi: 1, data: d }) });
   const panjang = k.getItem('x').length;

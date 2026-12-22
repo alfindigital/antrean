@@ -89,9 +89,13 @@ function periksaUrung(v) {
   };
 }
 
+// Satu tanggal bisa punya lebih dari satu sesi (mis. jam perangkat sempat salah).
+export const kunciSesi = (s) => `${s.hari}#${s.ke}`;
+
 export function periksaSesi(v, buang) {
   if (!isObj(v) || !hariSah(v.hari)) gagal('Sesi tidak dikenali.');
   const s = sesiBaru(v.hari, hitung(v.siar?.n));
+  s.ke = Number.isSafeInteger(v.ke) && v.ke >= 1 && v.ke <= 999 ? v.ke : 1;
   s.lanjut = hariSah(v.lanjut) ? v.lanjut : '';
   s.tiket = saring(v.tiket, periksaTiket, idTiket, MAKS_NOMOR, `nomor ${v.hari}`, buang);
   s.makan = saring(v.makan, periksaPesanan, (m) => m.n, MAKS_PESANAN, `pesanan ${v.hari}`, buang);
@@ -128,7 +132,7 @@ export function bacaData(mentah) {
   d.setel = coba('pengaturan', mentah.setel, () => periksaSetel(mentah.setel)) || d.setel;
   d.sesi = coba('sesi hari ini', mentah.sesi, () => periksaSesi(mentah.sesi, buang)) || d.sesi;
   d.manual = coba('hitungan manual', mentah.manual, () => periksaManual(mentah.manual)) || d.manual;
-  d.riwayat = saring(mentah.riwayat, (x) => periksaSesi(x, buang), (s) => s.hari, MAKS_HARI, 'hari lama', buang);
+  d.riwayat = saring(mentah.riwayat, (x) => periksaSesi(x, buang), kunciSesi, MAKS_HARI, 'hari lama', buang);
   return { data: d, baru };
 }
 

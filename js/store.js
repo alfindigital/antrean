@@ -1,27 +1,36 @@
 // Satu kunci localStorage berversi. Menulis hanya kalau isi yang tersimpan masih sama dengan yang dibaca jendela ini.
 import { APP, VERSI_DATA, MAKS_HARI, dataKosong, urai, bacaData, periksaSetel, periksaSesi, periksaManual } from './skema.js';
-import { sesiBaru, gantiHari } from './antrean.js';
+import { sesiBaru, gantiHari, HURUF } from './antrean.js';
 
 export const MAKS_CADANGAN = 20 * 1024 * 1024;
 export const PESAN_GAGAL = 'GAGAL DISIMPAN. Penyimpanan browser penuh atau diblokir. Langkah terakhir TIDAK masuk. Unduh cadangan, kosongkan ruang, lalu coba lagi.';
 export const PESAN_BASI = 'Belum disimpan: data baru saja diubah di jendela lain. Layar sudah dimuat ulang, periksa lalu ketuk lagi.';
-export const PESAN_PENUH = `Riwayat sudah ${MAKS_HARI} hari. Buka Atur, unduh cadangan, lalu buang hari terlama.`;
 export class Ditolak extends Error {}
 export class Basi extends Ditolak {}
 
 const bungkus = (data) => JSON.stringify({ app: APP, versi: VERSI_DATA, data });
 
-// Pindahkan sesi berjalan ke riwayat dan mulai hari baru. Hari lama tidak pernah dibuang diam-diam.
+// Hari yang akan dilepas kalau riwayat penuh. Diumumkan di Loket dan Atur sejak PERINGATAN hari sebelumnya.
+export const PERINGATAN = 10;
+export const terlama = (riwayat) => riwayat.reduce((a, b) => (a && (a.hari < b.hari || (a.hari === b.hari && a.ke < b.ke)) ? a : b), null);
+
+// Pindahkan sesi berjalan ke riwayat dan mulai hari baru. Tidak pernah menolak: antrean di pagi hari tidak boleh
+// tertahan. Kalau riwayat penuh, yang terlama dilepas.
 export function hariBaru(d, hari) {
   const s = d.sesi;
+  const sama = (h) => d.riwayat.filter((x) => x.hari === h);
   if (s.tiket.length || s.makan.length) {
-    const i = d.riwayat.findIndex((x) => x.hari === s.hari);
-    if (i < 0 && d.riwayat.length >= MAKS_HARI) throw new Ditolak(PESAN_PENUH);
-    // Tanggal kembar hanya mungkin dari cadangan yang diubah. Disimpan di daftar rusak, tidak menahan hari baru.
-    if (i >= 0) d.rusak.push({ asal: 'hari kembar', isi: s });
-    else d.riwayat.unshift({ ...s, urung: [], urungMakan: [] });
+    const ke = sama(s.hari).some((x) => x.ke === s.ke) ? Math.max(...sama(s.hari).map((x) => x.ke)) + 1 : s.ke;
+    while (d.riwayat.length >= MAKS_HARI) d.riwayat.splice(d.riwayat.indexOf(terlama(d.riwayat)), 1);
+    d.riwayat.unshift({ ...s, ke, urung: [], urungMakan: [] });
   }
   d.sesi = sesiBaru(hari, s.siar.n);
+  // Tanggal ini sudah punya sesi (jam perangkat sempat salah): nomornya diteruskan, tidak diulang dari 001.
+  for (const x of sama(hari)) {
+    d.sesi.ke = Math.max(d.sesi.ke, x.ke + 1);
+    d.sesi.akhirMakan = Math.max(d.sesi.akhirMakan, x.akhirMakan);
+    for (const k of HURUF) if (x.akhir[k]) d.sesi.akhir[k] = Math.max(d.sesi.akhir[k] || 0, x.akhir[k]);
+  }
 }
 
 // kotak: fungsi yang mengembalikan localStorage (aksesnya sendiri bisa melempar galat).
@@ -58,8 +67,7 @@ export function buatStore(kotak, kunci) {
       s.tulis(draf);
       return hasil;
     },
-    // Langkah antrean: hari yang aman diganti, diganti dalam simpanan yang sama. Perubahan lain (mis. membuang
-    // hari lama saat riwayat penuh) lewat ubah() supaya tidak ikut tertahan.
+    // Langkah antrean: hari yang aman diganti, diganti dalam simpanan yang sama.
     langkah(hari, fn) {
       return s.ubah((d) => {
         if (gantiHari(d.sesi, hari) === 'mulai') hariBaru(d, hari);

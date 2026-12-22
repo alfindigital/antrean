@@ -1,7 +1,7 @@
 // Keadaan jendela petugas: penyimpanan aktif (asli atau contoh), tema, suara, saluran ke layar.
 import { buatStore, Basi } from './store.js';
 import { KUNCI, KUNCI_CONTOH, MODE, TEMA, SALURAN } from './skema.js';
-import { gantiHari, penjaga, cari } from './antrean.js';
+import { gantiHari, penjaga, penjagaTitik, cari } from './antrean.js';
 import { isiContoh } from './contoh.js';
 import { buatPengeras } from './suara.js';
 import { kalimatPanggil } from './ucap.js';
@@ -24,15 +24,29 @@ export function buka() {
 
 export const zona = () => app.store.data.setel.zona ?? zonaHp();
 export const hariIni = () => hariDari(Date.now(), zona());
-export const perluTanya = () => gantiHari(app.store.data.sesi, hariIni()) === 'tanya';
+export const statusHari = () => gantiHari(app.store.data.sesi, hariIni());
+export const perluTanya = () => ['tanya', 'maju'].includes(statusHari());
 
-// Kabar ke jendela layar: ada perubahan, atau jendela ini ditutup.
+// Kabar ke jendela layar: ada perubahan, atau jendela ini ditutup. Layar membalas keadaan suaranya.
 let saluran = null;
+const LAYAR_HILANG = 8000;
+const layar = { ada: -Infinity, nyala: -Infinity };
+export function keadaanLayar() {
+  const t = performance.now();
+  if (t - layar.ada > LAYAR_HILANG) return 'tiada';
+  return t - layar.nyala > LAYAR_HILANG ? 'belum' : 'nyala';
+}
 export function sambungSaluran() {
   if (!('BroadcastChannel' in window)) return;
   saluran = new BroadcastChannel(SALURAN);
   // Dijawab dari penangan pesan, bukan dari timer, supaya tetap cepat saat jendela ini tertutup jendela lain.
-  saluran.onmessage = (e) => { if (e.data === 'ada?' && !app.store.rusakTotal) saluran.postMessage('ada'); };
+  saluran.onmessage = (e) => {
+    if (e.data === 'ada?' && !app.store.rusakTotal) saluran.postMessage('ada');
+    if (typeof e.data === 'string' && e.data.startsWith('suara:')) {
+      layar.ada = performance.now();
+      layar.nyala = e.data === 'suara:nyala' ? layar.ada : -Infinity;
+    }
+  };
   window.addEventListener('pagehide', () => saluran.postMessage('tutup'));
 }
 export const kirim = (pesan) => saluran?.postMessage(pesan);
@@ -89,6 +103,7 @@ export function langkah(fn) {
 }
 
 export const ketuk = penjaga(() => performance.now());
+export const ketukTitik = penjagaTitik(() => performance.now());
 
 export const tema = {
   get: () => ambilKunci(TEMA) || '',

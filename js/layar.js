@@ -83,7 +83,7 @@ function gambar() {
   const jumlah = !galat && !basi ? menunggu(sesi).length : 0;
   const peringatan = galat
     || (!tersambung && !menyambung ? `TIDAK TERSAMBUNG sejak ${jamDari(terakhir, zona)}. Angka di bawah mungkin sudah basi. Buka jendela petugas.` : '')
-    || (basi ? 'Hari sudah berganti. Menunggu petugas memulai hari baru atau melanjutkan sesi.' : '');
+    || (basi ? 'Tanggal sesi tidak sama dengan hari ini. Menunggu petugas memulai hari baru atau melanjutkan sesi.' : '');
   const suaraSini = setel.suaraDi === 'layar';
   const jam = jamDari(sekarang, zona);
   // Gambar ulang hanya kalau ada yang berubah, supaya tombol tidak kehilangan fokus tiap detik.
@@ -131,7 +131,7 @@ function mulai() {
         gambar();
       }
     };
-    const tanya = () => saluran.postMessage('ada?');
+    const tanya = () => { saluran.postMessage('ada?'); saluran.postMessage(`suara:${pengeras.keadaan}`); };
     tanya();
     setInterval(tanya, 2000);
   }

@@ -2,6 +2,7 @@
 // Tiap nomor menyimpan jejak [waktu, jenis]: a ambil, p panggil, s selesai, h tidak hadir, k kembali, x batal.
 export const HURUF = ['A', 'B', 'C', 'D'];
 export const MAKS_NOMOR = 400;
+const NOMOR_TERTINGGI = 999; // tiga angka
 export const MAKS_URUNG = 20;
 export const MAKS_JEJAK = 30;
 
@@ -14,14 +15,13 @@ export const idTiket = (t) => t.k + t.n;
 export const nomor = (t) => t.k + String(t.n).padStart(3, '0');
 
 export const sesiBaru = (hari, siarN = 0) => ({
-  hari, lanjut: '', akhir: {}, depan: 0, giliran: {}, siar: { n: siarN, id: '' }, nama: {}, tiket: [], urung: [],
+  hari, ke: 1, lanjut: '', akhir: {}, depan: 0, giliran: {}, siar: { n: siarN, id: '' }, nama: {}, tiket: [], urung: [],
   makan: [], akhirMakan: 0, urungMakan: [],
 });
 
 export const cari = (s, id) => s.tiket.find((t) => idTiket(t) === id);
 export const dilayani = (s) => s.tiket.find((t) => status(t) === 'layani') || null;
 export const menunggu = (s, saring = '') => s.tiket.filter((t) => status(t) === 'tunggu' && (!saring || t.k === saring));
-export const jumlahDibuat = (s) => Object.values(s.akhir).reduce((a, b) => a + b, 0);
 
 // Pilih satu dari yang menunggu (urutan array = urutan ambil). c = jumlah biasa sejak prioritas terakhir.
 // Yang dikembalikan "ke depan" (d > 0) selalu lebih dulu dan tidak mengubah giliran.
@@ -70,8 +70,9 @@ const siarkan = (s, id) => { s.siar = { n: s.siar.n + 1, id }; };
 
 export function ambil(s, setel, k, prioritas, waktu) {
   const layanan = setel.layanan.find((l) => l.k === k) || tolak('Layanan itu tidak ada. Pilih lagi.');
-  if (jumlahDibuat(s) >= MAKS_NOMOR) tolak(`Sudah ${MAKS_NOMOR} nomor di sesi ini, batas sehari.`);
+  if (s.tiket.length >= MAKS_NOMOR) tolak(`Sudah ${MAKS_NOMOR} nomor di sesi ini, batas satu sesi.`);
   const n = (s.akhir[k] || 0) + 1;
+  if (n > NOMOR_TERTINGGI) tolak(`Nomor ${k} sudah sampai ${NOMOR_TERTINGGI}. Pakai layanan lain.`);
   catat(s, `Ambil ${nomor({ k, n })}`, [k + n]);
   s.akhir[k] = n;
   s.nama[k] = layanan.nama;
@@ -165,9 +166,11 @@ export function riwayatPanggil(s) {
 
 export const namaLayanan = (setel, s, k) => setel?.layanan.find((l) => l.k === k)?.nama ?? s.nama[k] ?? k;
 
-// Pergantian hari. 'tetap', 'mulai' (aman diganti otomatis), atau 'tanya' (masih ada yang belum selesai).
+// Pergantian hari. 'tetap', 'mulai' (aman diganti otomatis), 'tanya' (masih ada yang belum selesai), atau
+// 'maju' (tanggal sesi lebih maju dari jam perangkat: salah satunya keliru, jadi petugas yang memutuskan).
 export function gantiHari(s, hariIni) {
-  if (hariIni <= s.hari || s.lanjut === hariIni) return 'tetap';
+  if (hariIni === s.hari || s.lanjut === hariIni) return 'tetap';
+  if (hariIni < s.hari) return s.tiket.length || s.makan.length ? 'maju' : 'mulai';
   const terbuka = s.tiket.some((t) => ['tunggu', 'layani'].includes(status(t))) || s.makan.some((m) => m.t[3] === null);
   return terbuka ? 'tanya' : 'mulai';
 }
@@ -180,6 +183,23 @@ export function penjaga(jam, jeda = JEDA_KETUK) {
     const t = jam();
     if (akhir.has(kunci) && t - akhir.get(kunci) < jeda) return false;
     akhir.set(kunci, t);
+    return true;
+  };
+}
+
+// Ketukan dobel jari di tempat yang sama. Sesudah ketukan pertama, isi halaman bisa bergeser dan tombol LAIN
+// berada di bawah jari, jadi jeda per tombol saja tidak cukup. Tombol yang sama dihitung dari ketukan yang
+// diterima (petugas cepat tidak tertahan), tombol berbeda dari ketukan terakhir apa pun.
+export function penjagaTitik(jam, jeda = JEDA_KETUK, jarak = 48) {
+  let lalu = null;
+  return (x, y, kunci) => {
+    const t = jam();
+    const dekat = lalu && Math.hypot(x - lalu.x, y - lalu.y) <= jarak;
+    if (dekat && t - (kunci === lalu.kunci ? lalu.terima : lalu.t) < jeda) {
+      lalu.t = t;
+      return false;
+    }
+    lalu = { x, y, kunci, t, terima: t };
     return true;
   };
 }

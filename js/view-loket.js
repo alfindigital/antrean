@@ -1,8 +1,9 @@
 // Halaman Loket: ambil, panggil, dan daftar antrean. Harus bisa dipakai satu tangan di 360x640.
 import { h, button, actions, hint, section, fold, cetak, dialog, link } from './ui.js';
-import { app, hooks, ubah, langkah, aksi, ketuk, zona, hariIni, perluTanya, pengeras, bunyikan } from './ctx.js';
+import { app, hooks, ubah, langkah, aksi, ketuk, zona, hariIni, perluTanya, statusHari, keadaanLayar, pengeras, bunyikan } from './ctx.js';
 import * as A from './antrean.js';
-import { hariBaru } from './store.js';
+import { hariBaru, terlama, PERINGATAN } from './store.js';
+import { MAKS_HARI } from './skema.js';
 import { perkiraan, tulisPerkiraan } from './kira.js';
 import { jamDari, tulisHari } from './waktu.js';
 
@@ -62,6 +63,15 @@ export function struk(t) {
     app.contoh ? h('p', {}, 'DATA CONTOH') : null));
 }
 
+const SUARA_LAYAR = { nyala: 'Suara dari Layar: nyala', belum: 'Suara Layar BELUM dinyalakan', tiada: 'Layar belum dibuka, tidak ada suara' };
+export function segarkanSuara() {
+  const el = document.getElementById('suara-layar');
+  if (!el) return;
+  const k = keadaanLayar();
+  if (el.textContent !== SUARA_LAYAR[k]) el.textContent = SUARA_LAYAR[k];
+  el.classList.toggle('suara-mati', k !== 'nyala');
+}
+
 function kepala() {
   const { setel, sesi } = data();
   const suaraDi = setel.suaraDi;
@@ -72,7 +82,7 @@ function kepala() {
       h('p', {}, `${setel.loket}, ${A.menunggu(sesi).length} menunggu`)),
     suaraDi === 'petugas'
       ? button(label, () => { pengeras.bolehDaring = setel.daring; pengeras.nyalakan('Suara antrean menyala'); }, `btn--small suara suara--${pengeras.keadaan}`, { id: 'suara' })
-      : h('span', { class: 'hint' }, 'Suara dari Layar'));
+      : h('span', { class: `hint suara-layar${keadaanLayar() === 'nyala' ? '' : ' suara-mati'}`, id: 'suara-layar', role: 'status' }, SUARA_LAYAR[keadaanLayar()]));
 }
 
 function plat() {
@@ -115,6 +125,9 @@ function barisTiket(t, ket, ...tombol) {
     h('span', { class: 'actions' }, tombol));
 }
 
+const konfirmasiBatal = (t) => dialog(`Batalkan ${A.nomor(t)}?`, h('p', {}, 'Untuk nomor yang salah diambil. Nomornya tidak dipakai lagi.'),
+  [['Batalkan nomor', () => aksi(() => langkah((d) => A.batalkan(d.sesi, A.idTiket(t), Date.now()))), 'btn--danger']], 'Kembali');
+
 function daftarTunggu() {
   const { setel, sesi } = data();
   const k = saring();
@@ -130,7 +143,7 @@ function daftarTunggu() {
       ? h('ol', { class: 'daftar' }, urut.map((t) => barisTiket(t,
         `${t.d ? 'kembali, didahulukan' : 'ambil ' + jamDari(t.j[0][0], zona())}`,
         button('Struk', () => struk(t), 'btn--small', { 'aria-label': `Cetak struk ${A.nomor(t)}` }),
-        button('Batalkan', () => dialog(`Batalkan ${A.nomor(t)}?`, h('p', {}, 'Untuk nomor yang salah diambil. Nomornya tidak dipakai lagi.'), [['Batalkan nomor', () => aksi(() => langkah((d) => A.batalkan(d.sesi, A.idTiket(t), Date.now()))), 'btn--danger']], 'Kembali'), 'btn--small', { 'aria-label': `Batalkan ${A.nomor(t)}` }))))
+        button('Batalkan', () => konfirmasiBatal(t), 'btn--small', { 'aria-label': `Batalkan ${A.nomor(t)}` }))))
       : hint('Tidak ada yang menunggu.'),
     estimasi(urut.length));
 }
@@ -147,7 +160,7 @@ function daftarAbsen() {
   return section('Tidak hadir', h('ul', { class: 'daftar' }, absen.map((t) => barisTiket(t, 'bisa dikembalikan',
     button('Panggil sekarang', () => jalan('lagi' + A.idTiket(t), (d, w) => A.panggilLagi(d.sesi, A.idTiket(t), w), sesudahPanggil), 'btn--small', { 'aria-label': `Panggil sekarang ${A.nomor(t)}` }),
     button('Taruh di depan', () => jalan('depan' + A.idTiket(t), (d, w) => A.keDepan(d.sesi, A.idTiket(t), w), (x) => hooks.kabar(`${A.nomor(x)} ada di urutan depan.`)), 'btn--small', { 'aria-label': `Taruh di depan ${A.nomor(t)}` }),
-    button('Batalkan', () => jalan('batal' + A.idTiket(t), (d, w) => A.batalkan(d.sesi, A.idTiket(t), w)), 'btn--small', { 'aria-label': `Batalkan ${A.nomor(t)}` })))));
+    button('Batalkan', () => konfirmasiBatal(t), 'btn--small', { 'aria-label': `Batalkan ${A.nomor(t)}` })))));
 }
 
 function tanyaHari() {
@@ -155,13 +168,33 @@ function tanyaHari() {
   const sisa = sesi.tiket.filter((t) => ['tunggu', 'layani'].includes(A.status(t))).length;
   const pesanan = sesi.makan.filter((m) => m.t[3] === null).length;
   const hari = hariIni();
+  const maju = statusHari() === 'maju';
+  const belum = `${sisa} nomor masih menunggu atau dilayani${pesanan ? `, ${pesanan} pesanan belum diserahkan` : ''}`;
   return h('section', { class: 'tanya', role: 'alert' },
-    h('h2', {}, 'Hari sudah berganti'),
-    h('p', {}, `Sesi ${tulisHari(sesi.hari)} belum selesai: ${sisa} nomor masih menunggu atau dilayani${pesanan ? `, ${pesanan} pesanan belum diserahkan` : ''}. Tidak ada yang dihapus.`),
+    h('h2', {}, maju ? 'Tanggal sesi lebih maju dari jam perangkat' : 'Hari sudah berganti'),
+    maju ? h('p', {}, `Sesi ini bertanggal ${tulisHari(sesi.hari)}, tetapi jam perangkat menunjukkan ${tulisHari(hari)}. Kalau jam perangkat yang salah, betulkan dulu; pesan ini hilang sendiri. Di sesi ini ${belum}. Tidak ada yang dihapus.`)
+      : h('p', {}, `Sesi ${tulisHari(sesi.hari)} belum selesai: ${belum}. Tidak ada yang dihapus.`),
     actions(
       button('Lanjutkan sesi', () => aksi(() => ubah((d) => { d.sesi.lanjut = hari; })), 'btn--primary', { id: 'lanjut' }),
       button('Mulai hari baru', () => aksi(() => { app.baru = ''; ubah((d) => hariBaru(d, hari)); }), '', { id: 'hari-baru' })),
-    hint('Mulai hari baru: sesi lama masuk riwayat, nomor mulai dari 001.'));
+    hint('Mulai hari baru: sesi lama masuk riwayat. Nomor mulai dari 001, kecuali tanggal ini sudah punya nomor.'));
+}
+
+// Sesi lama yang dilanjutkan: pilihannya bisa diganti, supaya tidak terkunci seharian.
+function sesiLanjutan() {
+  const { sesi } = data();
+  if (!sesi.lanjut || sesi.lanjut !== hariIni() || sesi.hari === hariIni()) return null;
+  return h('div', { class: 'note' }, h('p', {}, `Melanjutkan sesi ${tulisHari(sesi.hari)}.`),
+    actions(button('Ganti pilihan', () => aksi(() => ubah((d) => { d.sesi.lanjut = ''; })), 'btn--small', { id: 'ganti-hari' })));
+}
+function riwayatHampirPenuh() {
+  const { riwayat } = data();
+  const sisa = MAKS_HARI - riwayat.length;
+  if (sisa > PERINGATAN) return null;
+  return h('div', { class: 'note' }, h('p', {}, sisa > 0
+    ? `Riwayat hampir penuh. Sesudah ${sisa} hari lagi, catatan hari terlama dilepas otomatis tiap hari baru. Yang pertama: ${tulisHari(terlama(riwayat).hari)}.`
+    : `Riwayat penuh ${MAKS_HARI} hari. Saat hari baru dimulai, catatan ${tulisHari(terlama(riwayat).hari)} dilepas.`),
+  actions(link('Unduh cadangan di Atur', '#/atur', 'btn--small')));
 }
 
 export function viewLoket() {
@@ -176,7 +209,9 @@ export function viewLoket() {
       h('div', {},
         daftarTunggu(),
         daftarAbsen(),
-        hint(`Sesi ${tulisHari(tanya || sesi.lanjut ? sesi.hari : hariIni())}: ${hitung('selesai')} selesai, ${hitung('batal')} batal.`),
+        hint(`Sesi ${tulisHari(statusHari() === 'mulai' ? hariIni() : sesi.hari)}: ${hitung('selesai')} selesai, ${hitung('batal')} batal.`),
+        sesiLanjutan(),
+        riwayatHampirPenuh(),
         data().setel.tempat ? null : actions(link('Isi nama tempat dan layanan', '#/atur', 'btn--small')),
         fold('pintasan', 'Pintasan keyboard', h('ul', {},
           h('li', {}, 'N: panggil berikutnya'), h('li', {}, 'U: panggil ulang'), h('li', {}, 'H: tidak hadir'), h('li', {}, 'S: selesai'),

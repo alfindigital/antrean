@@ -44,7 +44,7 @@ export function viewMakan() {
   const terbuka = s.makan.filter((m) => m.t[3] === null);
   const tanya = perluTanya();
   return [kepala,
-    tanya ? h('p', { class: 'note' }, 'Hari sudah berganti. Pilih dulu di halaman Loket.') : null,
+    tanya ? h('p', { class: 'note' }, 'Tanggal sesi tidak sama dengan hari ini. Pilih dulu di halaman Loket.') : null,
     actions(
       button('Pesanan baru', () => ketukan('pesan', pesanBaru, (m) => hooks.kabar(`Pesanan ${m.n} dicatat.`)), 'btn--primary btn--besar', { id: 'pesan', disabled: tanya }),
       button('Urungkan', () => ketukan('urung-makan', urungkanMakan, (n) => hooks.kabar(`Ketukan terakhir pesanan ${n} diurungkan.`)), '', { id: 'urung-makan', disabled: tanya || !s.urungMakan.length })),

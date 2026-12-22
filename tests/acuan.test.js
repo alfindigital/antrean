@@ -172,7 +172,11 @@ test('batas 400 nomor per sesi', () => {
   const sesi = sesiIsi('b'.repeat(400), s);
   assert.throws(() => A.ambil(sesi, s, 'A', false, menit(1)), /400/);
   A.urungkan(sesi);
+  assert.equal(A.nomor(A.ambil(sesi, s, 'A', false, menit(1))), 'A401'); // yang diurungkan tidak dipakai ulang
   assert.throws(() => A.ambil(sesi, s, 'A', false, menit(1)), /400/);
+  const penuh = A.sesiBaru('2026-12-22');
+  penuh.akhir.A = 999;
+  assert.throws(() => A.ambil(penuh, s, 'A', false, menit(1)), /999/);
 });
 test('ketukan dobel diabaikan, ketukan cepat yang wajar tetap masuk', () => {
   let t = 0;
@@ -195,7 +199,8 @@ test('ganti hari: tanya kalau masih ada yang belum selesai, lewat tengah malam b
   assert.equal(A.gantiHari(sesi, '2026-12-24'), 'tanya'); // masih dilayani
   A.selesai(sesi, menit(2));
   assert.equal(A.gantiHari(sesi, '2026-12-24'), 'mulai');
-  assert.equal(A.gantiHari(sesi, '2026-12-21'), 'tetap'); // jam mundur: nomor tidak diulang
+  assert.equal(A.gantiHari(sesi, '2026-12-21'), 'maju'); // jam mundur atau sempat salah maju: petugas ditanya, tidak diganti sendiri
+  assert.equal(A.gantiHari(A.sesiBaru('2027-03-01'), HARI), 'mulai'); // sesi kosong aman diganti
   assert.equal(hariDari(Date.UTC(2026, 11, 22, 16, 59), 420), '2026-12-22');
   assert.equal(hariDari(Date.UTC(2026, 11, 22, 17, 0), 420), '2026-12-23');
   assert.equal(jamDari(T0, 420), '08.00');
@@ -274,4 +279,18 @@ test('data contoh lolos skema di jam berapa pun', () => {
   }
   assert.equal(tulisLama(65 * 60000), '1 jam 5 menit');
   assert.equal(tulisLama(40000), '40 detik');
+});
+
+test('ketukan dobel di titik yang sama tidak mengenai tombol lain yang bergeser ke bawah jari', () => {
+  let t = 0;
+  const g = A.penjagaTitik(() => t);
+  const di = (w, x, y, k) => { t = w; return g(x, y, k); };
+  assert.equal(di(0, 300, 300, 'selesai'), true);
+  assert.equal(di(200, 302, 304, 'prio-A'), false); // dobel, tombolnya sudah berganti
+  assert.equal(di(400, 300, 300, 'prio-A'), false); // tripel
+  assert.equal(di(650, 300, 300, 'prio-A'), false); // masih beruntun
+  assert.equal(di(1200, 300, 300, 'prio-A'), true); // sudah berhenti sejenak
+  assert.equal(di(1300, 100, 600, 'panggil'), true); // tempat lain: petugas cepat tidak tertahan
+  assert.equal(di(1500, 100, 600, 'panggil'), false);
+  assert.equal(di(1850, 100, 600, 'panggil'), true); // tombol sama dihitung dari yang diterima
 });
