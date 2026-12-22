@@ -2,7 +2,7 @@
 
 Nomor antrean untuk satu loket: klinik kecil, kantor desa, bengkel, warung makan. Satu perangkat, tanpa server, tanpa akun.
 
-**Coba langsung:** DEMO_URL
+**Coba langsung:** https://antrean.pages.dev
 
 ## Cara kerja
 
