@@ -1,6 +1,6 @@
 // Service worker: simpan berkas aplikasi supaya bisa dibuka tanpa internet.
 // Ambil dari simpanan dulu. Naikkan VERSI setiap kali berkas aplikasi berubah.
-const VERSI = 'antrean-v1';
+const VERSI = 'antrean-v2';
 // Halaman disimpan sebagai './' dan 'layar/' (bukan index.html): Cloudflare Pages mengalihkan alamat index.html,
 // dan jawaban yang dialihkan tidak boleh dipakai untuk membuka halaman.
 const BERKAS = [

@@ -181,6 +181,9 @@ dialog::backdrop { background: #000a; }
 .cetak { display: none; }
 @page { size: A4; margin: 12mm; }
 @page struk { margin: 0; }
+.tiada { padding-top: 32px; }
+.tiada a { text-decoration: none; }
+
 @media print {
   :root, :root[data-theme] { --bg: #fff; --surface: #fff; --ink: #000; --muted: #222; --line: #888; --primary: #000; --plat: #fff; }
   body { background: #fff; color: #000; }

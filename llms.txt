@@ -1,0 +1,22 @@
+# Antrean
+
+> Nomor antrean untuk satu loket, di satu perangkat. Tanpa server dan tanpa akun. Lisensi MIT.
+
+Untuk klinik kecil, kantor desa, bengkel, dan warung makan.
+
+## Yang bisa dilakukan
+
+- Ambil nomor, panggil, dan beri prioritas untuk lansia, ibu hamil, dan disabilitas.
+- Tampilkan nomor di jendela kedua untuk TV atau monitor, dengan suara panggilan dari browser.
+- Hitung jam pesanan makan, laporan per 15 menit, dan cetak struk 58 mm.
+
+## Batas
+
+- Hanya satu perangkat. Pengunjung tidak bisa melihat antrean dari HP-nya.
+- Bukan rekam medis dan bukan alat triase gawat darurat.
+- Data hanya ada di browser itu. Cadangan diunduh lewat menu Atur.
+
+## Tautan
+
+- [Buka aplikasi](https://antrean.pages.dev/)
+- [Kode dan aturan hitungnya](https://github.com/alfindigital/antrean)
